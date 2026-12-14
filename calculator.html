@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Financial Gap Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="An interactive financial needs analysis calculator for Singapore clients. Enter income, expenses, savings, CPF balances, debts and existing insurance cover to see protection gaps for death, TPD, critical illness and disability, emergency fund and cashflow health, retirement funding with CPF LIFE, and projected investment growth. Works like a financial health check or gap analysis report with charts and an action plan.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: inputs ledger on the left (sticky on desktop), live gap report on the right; stacks on phones */
+:root{
+  --bg:#f3f5f2; --surface:#ffffff; --sunk:#e9ede8; --line:#d5dcd4;
+  --fg:#15211d; --muted:#5b6a63;
+  --accent:#0d6a56; --accent-soft:#d7ebe4;
+  --gold:#b87a1e; --gold-soft:#f5e7cf;
+  --ok:#2c7d4f; --ok-soft:#dcefe2;
+  --warn:#a86a07; --warn-soft:#f8ead0;
+  --bad:#b23a26; --bad-soft:#f7dcd6;
+  --font-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0f1614; --surface:#17211e; --sunk:#111a17; --line:#2a3833;
+  --fg:#e6ede9; --muted:#97a69f;
+  --accent:#4cc3a3; --accent-soft:#183a31;
+  --gold:#e0a84e; --gold-soft:#3a2e18;
+  --ok:#5cc187; --ok-soft:#173326;
+  --warn:#e3a64a; --warn-soft:#3a2c14;
+  --bad:#ef7c66; --bad-soft:#3d1f19;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0f1614; --surface:#17211e; --sunk:#111a17; --line:#2a3833;
+  --fg:#e6ede9; --muted:#97a69f;
+  --accent:#4cc3a3; --accent-soft:#183a31;
+  --gold:#e0a84e; --gold-soft:#3a2e18;
+  --ok:#5cc187; --ok-soft:#173326;
+  --warn:#e3a64a; --warn-soft:#3a2c14;
+  --bad:#ef7c66; --bad-soft:#3d1f19;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 48px}
+.num,td,.tile-v,.gap-v{font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+.wrap{max-width:1260px;margin:0 auto}
+
+header.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between;padding:28px 0 20px;border-bottom:1px solid var(--line)}
+header.top h1{font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.1}
+header.top p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+.eyebrow{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.prepared{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);min-width:0}
+.prepared input{font:inherit;color:var(--fg);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:2px 0;width:220px;max-width:100%}
+
+.layout{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:28px;margin-top:24px;align-items:start}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+/* Inputs */
+aside.inputs{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:920px){aside.inputs{position:static;max-height:none}}
+.inputs-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.inputs-head h2{font-size:1.05rem}
+details{border-bottom:1px solid var(--line)}
+details:last-of-type{border-bottom:0}
+summary{cursor:pointer;list-style:none;padding:12px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--muted);font-weight:400;font-size:1.2rem;line-height:1}
+details[open] summary::after{content:"–"}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:2px 16px 16px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:.78rem;color:var(--muted);line-height:1.3}
+.inp{display:flex;align-items:center;background:var(--sunk);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.inp span{padding:0 8px;color:var(--muted);font-size:.8rem;white-space:nowrap}
+.inp input,.inp select{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:inherit;font-variant-numeric:tabular-nums;padding:8px 9px;outline:none}
+.inp span+input{padding-left:0}
+.hint{font-size:.72rem;color:var(--muted)}
+
+button{font:inherit;cursor:pointer;border-radius:7px;padding:7px 12px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+button:hover{border-color:var(--accent)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Report */
+main{display:flex;flex-direction:column;gap:28px;min-width:0}
+.example{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--gold-soft);color:var(--fg);border-radius:var(--r);padding:10px 14px;font-size:.88rem}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tile-k{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tile-v{font-family:var(--font-display);font-size:1.6rem;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.tile-s{font-size:.8rem;color:var(--muted)}
+.tile.bad .tile-v{color:var(--bad)} .tile.warn .tile-v{color:var(--warn)} .tile.ok .tile-v{color:var(--ok)}
+
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.sec-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.sec-head h2{font-size:1.3rem}
+.sec-head p{margin:0;color:var(--muted);font-size:.86rem;max-width:62ch}
+
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)}
+
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:.74rem;letter-spacing:.05em;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right}
+tr:last-child td{border-bottom:0}
+td .sub{display:block;font-size:.74rem;color:var(--muted)}
+.meter{height:6px;background:var(--sunk);border-radius:99px;overflow:hidden;min-width:80px}
+.meter i{display:block;height:100%;border-radius:99px}
+
+.chart-box{position:relative;height:300px}
+.chart-box.short{height:240px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kv div{background:var(--sunk);border-radius:8px;padding:10px 12px;min-width:0}
+.kv b{display:block;font-family:var(--font-display);font-size:1.15rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kv span{font-size:.76rem;color:var(--muted)}
+
+.flow{display:flex;height:34px;border-radius:7px;overflow:hidden;background:var(--sunk)}
+.flow i{display:block;height:100%;min-width:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.8rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend span::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+
+ol.actions{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;counter-reset:a}
+ol.actions li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;padding:12px;border-radius:8px;background:var(--sunk);counter-increment:a}
+ol.actions li::before{content:counter(a);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--surface);font-weight:600;font-size:.8rem}
+ol.actions b{display:block}
+ol.actions span{font-size:.86rem;color:var(--muted)}
+
+.note{font-size:.78rem;color:var(--muted);line-height:1.55}
+footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line)}
+.prog-top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+.score{display:flex;flex-direction:column;gap:2px}
+.score b{font-family:var(--font-display);font-size:2.6rem;line-height:1;color:var(--accent)}
+.score b small{font-size:1rem;color:var(--muted);font-weight:600}
+.restore{display:flex;flex-direction:column;gap:8px}
+.restore[hidden]{display:none}
+.restore textarea{font:inherit;font-size:.8rem;background:var(--sunk);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:8px;width:100%;resize:vertical}
+.up{color:var(--ok);font-weight:600} .down{color:var(--bad);font-weight:600}
+button.link{border:0;background:none;color:var(--muted);padding:2px 6px;font-size:.8rem}
+button.link.confirm{color:var(--bad);font-weight:600}
+.disclosures h3{font-size:1rem;color:var(--fg);margin-bottom:8px}
+.disclosures ul{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:110ch}
+.disclosures .rep{font-size:.86rem;color:var(--fg)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:.85rem}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .4s ease}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Financial needs analysis · Singapore</div>
+      <h1 id="heading">Financial Gap Planner</h1>
+      <p>Enter the client's figures on the left. Protection gaps, cashflow, retirement funding and investment projections update as you type.</p>
+    </div>
+    <div class="prepared">
+      <span>Prepared by</span>
+      <input id="adviserName" class="adv" aria-label="Representative name" placeholder="Representative name" value="Shaikh Samiul">
+      <input id="repNo" class="adv" aria-label="MAS representative number" placeholder="MAS Rep. No. (RNF)" value="SS-300766816">
+      <input id="firmName" class="adv" aria-label="Financial adviser firm" placeholder="Financial adviser firm">
+      <input id="advContact" class="adv" aria-label="Contact" placeholder="Phone or email" value="+65 8793 1448 · sksamiul447@gmail.com">
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="inputs" aria-label="Client inputs">
+      <div class="inputs-head">
+        <h2>Client details</h2>
+        <div class="btns">
+          <button type="button" id="btnClear">Clear</button>
+          <button type="button" id="btnExample">Example</button>
+        </div>
+      </div>
+
+      <details open>
+        <summary>Profile</summary>
+        <div class="fields">
+          <div class="field full"><label for="clientName">Client name</label><div class="inp"><input id="clientName" type="text" data-def="Example client"></div></div>
+          <div class="field"><label for="age">Current age</label><div class="inp"><input id="age" type="number" inputmode="decimal" data-def="35"></div></div>
+          <div class="field"><label for="retireAge">Retirement age</label><div class="inp"><input id="retireAge" type="number" inputmode="decimal" data-def="65"></div></div>
+          <div class="field"><label for="lifeExp">Plan to age</label><div class="inp"><input id="lifeExp" type="number" inputmode="decimal" data-def="90"></div></div>
+          <div class="field"><label for="dependYears">Years dependants need support</label><div class="inp"><input id="dependYears" type="number" inputmode="decimal" data-def="20"></div></div>
+        </div>
+      </details>
+
+      <details open>
+        <summary>Monthly cashflow</summary>
+        <div class="fields">
+          <div class="field"><label for="gross">Gross income</label><div class="inp"><span>S$</span><input id="gross" type="number" inputmode="decimal" data-def="7500"></div></div>
+          <div class="field"><label for="takehome">Take-home pay</label><div class="inp"><span>S$</span><input id="takehome" type="number" inputmode="decimal" data-def="6000"></div><span class="hint">After CPF</span></div>
+          <div class="field"><label for="expenses">Living expenses</label><div class="inp"><span>S$</span><input id="expenses" type="number" inputmode="decimal" data-def="3800"></div><span class="hint">Incl. loan instalments</span></div>
+          <div class="field"><label for="premiums">Insurance premiums</label><div class="inp"><span>S$</span><input id="premiums" type="number" inputmode="decimal" data-def="450"></div></div>
+          <div class="field full"><label for="investing">Regular savings / investing</label><div class="inp"><span>S$</span><input id="investing" type="number" inputmode="decimal" data-def="700"></div></div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Assets &amp; liabilities</summary>
+        <div class="fields">
+          <div class="field"><label for="cash">Cash savings</label><div class="inp"><span>S$</span><input id="cash" type="number" inputmode="decimal" data-def="18000"></div></div>
+          <div class="field"><label for="investments">Investments</label><div class="inp"><span>S$</span><input id="investments" type="number" inputmode="decimal" data-def="45000"></div><span class="hint">Stocks, funds, SRS, endowments</span></div>
+          <div class="field"><label for="cpfOA">CPF OA</label><div class="inp"><span>S$</span><input id="cpfOA" type="number" inputmode="decimal" data-def="55000"></div></div>
+          <div class="field"><label for="cpfSA">CPF SA / RA</label><div class="inp"><span>S$</span><input id="cpfSA" type="number" inputmode="decimal" data-def="38000"></div></div>
+          <div class="field"><label for="cpfMA">CPF MA</label><div class="inp"><span>S$</span><input id="cpfMA" type="number" inputmode="decimal" data-def="32000"></div></div>
+          <div class="field"><label for="mortgage">Outstanding mortgage</label><div class="inp"><span>S$</span><input id="mortgage" type="number" inputmode="decimal" data-def="380000"></div></div>
+          <div class="field full"><label for="otherDebt">Other debts</label><div class="inp"><span>S$</span><input id="otherDebt" type="number" inputmode="decimal" data-def="12000"></div><span class="hint">Car loan, credit cards, personal loans</span></div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Existing insurance cover</summary>
+        <div class="fields">
+          <div class="field"><label for="covDeath">Death</label><div class="inp"><span>S$</span><input id="covDeath" type="number" inputmode="decimal" data-def="300000"></div><span class="hint">Include DPS, group cover</span></div>
+          <div class="field"><label for="covTPD">Total &amp; permanent disability</label><div class="inp"><span>S$</span><input id="covTPD" type="number" inputmode="decimal" data-def="300000"></div></div>
+          <div class="field"><label for="covCI">Critical illness</label><div class="inp"><span>S$</span><input id="covCI" type="number" inputmode="decimal" data-def="100000"></div></div>
+          <div class="field"><label for="covDI">Disability income</label><div class="inp"><span>S$/mth</span><input id="covDI" type="number" inputmode="decimal" data-def="0"></div></div>
+          <div class="field full"><label for="hospital">Hospitalisation plan</label><div class="inp"><select id="hospital" data-def="ip">
+            <option value="rider">Integrated Shield Plan + rider</option>
+            <option value="ip">Integrated Shield Plan only</option>
+            <option value="msl">MediShield Life only</option>
+          </select></div></div>
+          <div class="field full"><label for="protMethod">How to size cover</label><div class="inp"><select id="protMethod" data-def="lia">
+            <option value="lia">Basic Financial Planning Guide: 9× income (death/TPD), 4× (CI)</option>
+            <option value="needs">Needs-based: debts + years of support</option>
+          </select></div></div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Long-term care &amp; legacy</summary>
+        <div class="fields">
+          <div class="field full"><label for="ltc">Long-term care</label><div class="inp"><select id="ltc" data-def="csl">
+            <option value="supp">CareShield Life / ElderShield + supplement</option>
+            <option value="csl">CareShield Life / ElderShield only</option>
+            <option value="none">Not covered / unsure</option>
+          </select></div></div>
+          <div class="field"><label for="cpfNom">CPF nomination made</label><div class="inp"><select id="cpfNom" data-def="no"><option value="yes">Yes</option><option value="no">No</option></select></div></div>
+          <div class="field"><label for="will">Will written</label><div class="inp"><select id="will" data-def="no"><option value="yes">Yes</option><option value="no">No</option></select></div></div>
+          <div class="field full"><label for="lpa">Lasting Power of Attorney (LPA)</label><div class="inp"><select id="lpa" data-def="no"><option value="yes">Yes</option><option value="no">No</option></select></div></div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Retirement &amp; assumptions</summary>
+        <div class="fields">
+          <div class="field full"><label for="retireIncome">Desired retirement income, in today's dollars</label><div class="inp"><span>S$/mth</span><input id="retireIncome" type="number" inputmode="decimal" data-def="3200"></div></div>
+          <div class="field full"><label for="cpfLife">Expected CPF LIFE payout from 65</label><div class="inp"><span>S$/mth</span><input id="cpfLife" type="number" inputmode="decimal" data-def="1600"></div><span class="hint">Use the CPF LIFE estimator on cpf.gov.sg</span></div>
+          <div class="field"><label for="rPre">Return before retirement</label><div class="inp"><input id="rPre" type="number" inputmode="decimal" step="0.1" data-def="4.25"><span>% p.a.</span></div></div>
+          <div class="field"><label for="rPost">Return after retirement</label><div class="inp"><input id="rPost" type="number" inputmode="decimal" step="0.1" data-def="3"><span>% p.a.</span></div></div>
+          <div class="field full"><span class="hint" id="rateHint">A lower scenario 1.25% below is shown alongside, as LIA requires for illustrations. The upper illustration rate for par policies is capped at 4.25% p.a.</span></div>
+          <div class="field"><label for="infl">Inflation</label><div class="inp"><input id="infl" type="number" inputmode="decimal" step="0.1" data-def="2.5"><span>% p.a.</span></div></div>
+          <div class="field"><label for="efMonths">Emergency fund target</label><div class="inp"><input id="efMonths" type="number" inputmode="decimal" data-def="6"><span>months</span></div></div>
+        </div>
+      </details>
+    </aside>
+
+    <main>
+      <div class="example" id="exampleBanner">
+        <span>These are example figures, not a real client. Replace them with your client's numbers.</span>
+        <button type="button" id="btnCopy" class="primary">Copy summary</button>
+      </div>
+
+      <div class="tiles" id="tiles"></div>
+
+      <section class="card" aria-labelledby="h-prog">
+        <div class="sec-head">
+          <h2 id="h-prog">Progress over time</h2>
+          <p>Save a check at each review to see how the gaps close. Checks are kept in this browser on this device.</p>
+        </div>
+        <div class="prog-top">
+          <div class="score">
+            <span class="tile-k">Financial freedom score</span>
+            <b id="scoreNow" class="num"></b>
+            <span class="tile-s" id="scoreDelta"></span>
+          </div>
+          <div class="btns">
+            <button type="button" class="primary" id="btnSnap">Save today's check</button>
+            <button type="button" id="btnBackup">Copy backup code</button>
+            <button type="button" id="btnRestoreToggle">Restore from code</button>
+          </div>
+        </div>
+        <div class="restore" id="restoreBox" hidden>
+          <label for="restoreText" class="hint">Paste a backup code copied from another device</label>
+          <textarea id="restoreText" rows="3"></textarea>
+          <div class="btns"><button type="button" class="primary" id="btnRestore">Restore</button><button type="button" id="btnRestoreCancel">Cancel</button></div>
+          <span class="hint" id="restoreMsg"></span>
+        </div>
+        <p class="hint" id="progNote"></p>
+        <div class="chart-box short"><canvas id="progChart" aria-label="Progress scores by review date"></canvas></div>
+        <div class="scroll"><table id="progTable"></table></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-gaps">
+        <div class="sec-head">
+          <h2 id="h-gaps">Gap scorecard</h2>
+          <p>Each area is measured against a common Singapore planning benchmark.</p>
+        </div>
+        <div class="scroll"><table id="gapTable"></table></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-prot">
+        <div class="sec-head">
+          <h2 id="h-prot">Protection gaps</h2>
+          <p id="protNote"></p>
+        </div>
+        <div class="chart-box short"><canvas id="protChart" aria-label="Existing versus recommended insurance cover"></canvas></div>
+        <div class="kv" id="protKv"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-cash">
+        <div class="sec-head">
+          <h2 id="h-cash">Monthly cashflow</h2>
+          <p>Where the take-home pay goes each month.</p>
+        </div>
+        <div class="flow" id="flowBar"></div>
+        <div class="legend" id="flowLegend"></div>
+        <div class="kv" id="cashKv"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-ret">
+        <div class="sec-head">
+          <h2 id="h-ret">Retirement projection</h2>
+          <p>Personal investments grow until retirement, then fund spending that CPF LIFE does not cover. Cash savings are kept aside as the emergency fund.</p>
+        </div>
+        <div class="kv" id="retKv"></div>
+        <div class="chart-box"><canvas id="retChart" aria-label="Projected wealth by age"></canvas></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-inv">
+        <div class="sec-head">
+          <h2 id="h-inv">Investment returns</h2>
+          <p id="invNote"></p>
+        </div>
+        <div class="two">
+          <div class="chart-box short"><canvas id="invChart" aria-label="Value at retirement by rate of return"></canvas></div>
+          <div class="kv" id="invKv" style="align-content:start"></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-act">
+        <div class="sec-head">
+          <h2 id="h-act">Areas to discuss</h2>
+          <p>Topics for a full needs analysis with a licensed representative. These are not product recommendations.</p>
+        </div>
+        <ol class="actions" id="actions"></ol>
+      </section>
+
+      <section class="card" aria-labelledby="h-assume">
+        <div class="sec-head">
+          <h2 id="h-assume">Key assumptions</h2>
+          <p>Every figure above depends on these inputs. None of them is guaranteed.</p>
+        </div>
+        <div class="scroll"><table id="assumeTable"></table></div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="note disclosures" aria-labelledby="h-disc">
+    <h3 id="h-disc">Important information</h3>
+    <div class="rep" id="repBlock"></div>
+    <ul>
+      <li>This material is for general information only. It does not take into account the specific investment objectives, financial situation or particular needs of any person, and is not a recommendation to buy, sell or hold any financial or insurance product.</li>
+      <li>Results are based solely on the figures and assumptions entered and are a hypothetical illustration. Projected returns, CPF LIFE payouts, inflation and premiums are not guaranteed, and actual outcomes may be higher or lower. Past performance is not necessarily indicative of future performance.</li>
+      <li>Investment projections show an upper and a lower scenario, in line with LIA Singapore's illustration practice for participating policies (upper rate capped at 4.25% p.a., lower rate 1.25% below). CPF interest rates shown are the base rates set by the CPF Board and may change.</li>
+      <li>Protection, savings and premium benchmarks follow the Basic Financial Planning Guide issued by MAS and the industry. They are rules of thumb and a starting point only. A client's actual needs may be higher or lower. Disability income (75% of gross income) and the emergency fund target are common planning guides, not regulatory requirements.</li>
+      <li>A full financial needs analysis must be completed, and existing cover such as MediShield Life, CareShield Life, the Dependants' Protection Scheme and CPF considered, before any product is recommended.</li>
+      <li>You should seek advice from a qualified financial adviser representative before committing to buy a product. If you choose not to seek advice, consider whether the product is suitable for you.</li>
+      <li>Buying a life insurance policy is a long-term commitment. Terminating a policy early usually involves high costs, and the surrender value, if any, may be zero or less than the total premiums paid.</li>
+      <li>Insurance policies issued by direct insurers in Singapore are protected under the Policy Owners' Protection Scheme, administered by the Singapore Deposit Insurance Corporation (SDIC). Coverage is automatic and no further action is required. Limits apply; see sdic.org.sg.</li>
+      <li>Personal data: figures entered here stay in this browser on this device and are not sent to the representative or anyone else. Use "Clear" to remove them. Collection and use of personal data by the representative follows the Personal Data Protection Act 2012.</li>
+      <li>The financial freedom score is a planning indicator only: the average of how close each area in the gap scorecard is to its benchmark, capped at 100% per area. It is not a measure of investment performance and does not predict future outcomes.</li>
+      <li>This advertisement has not been reviewed by the Monetary Authority of Singapore.</li>
+    </ul>
+  </footer>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const fields = [...document.querySelectorAll('[data-def]')];
+const KEY = 'fgp-inputs-v2';
+const money = n => (n<0?'−':'') + 'S$' + Math.round(Math.abs(n)).toLocaleString('en-SG');
+const short = n => { const a=Math.abs(n), s=n<0?'−':''; if(a>=1e6) return s+'S$'+(a/1e6).toFixed(2)+'M'; if(a>=1e3) return s+'S$'+Math.round(a/1e3)+'k'; return s+'S$'+Math.round(a); };
+const pct = n => (isFinite(n)? Math.round(n) : 0) + '%';
+const v = id => { const n = parseFloat($(id).value); return isFinite(n) ? n : 0; };
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* --- load / save --- */
+let isExample = true;
+function loadExample(){ fields.forEach(f => f.value = f.dataset.def); isExample = true; }
+function clearAll(){ fields.forEach(f => { if(f.tagName==='SELECT') f.value=f.dataset.def; else if(f.id==='clientName') f.value=''; else if(['age','retireAge','lifeExp','rPre','rPost','infl','efMonths','dependYears'].includes(f.id)) f.value=f.dataset.def; else f.value=''; }); isExample=false; }
+const advFields = [...document.querySelectorAll('.adv')];
+const esc = s => String(s).replace(/[&<>"]/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+function save(){ try{ const o={_ex:isExample}; fields.forEach(f=>o[f.id]=f.value); advFields.forEach(f=>o[f.id]=f.value); localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
+function restore(){ try{ const o=JSON.parse(localStorage.getItem(KEY)||'null'); if(!o) return false; fields.forEach(f=>{ if(o[f.id]!==undefined) f.value=o[f.id]; }); advFields.forEach(f=>f.value=o[f.id]||f.defaultValue); isExample=!!o._ex; return true; }catch(e){ return false; } }
+
+/* --- calculations --- */
+function compute(){
+  const d = {};
+  ['age','retireAge','lifeExp','dependYears','gross','takehome','expenses','premiums','investing','cash','investments','cpfOA','cpfSA','cpfMA','mortgage','otherDebt','covDeath','covTPD','covCI','covDI','retireIncome','cpfLife','rPre','rPost','infl','efMonths'].forEach(k=>d[k]=v(k));
+  d.hospital=$('hospital').value; d.method=$('protMethod').value; d.name=$('clientName').value.trim();
+  d.ltc=$('ltc').value; d.cpfNom=$('cpfNom').value; d.will=$('will').value; d.lpa=$('lpa').value;
+  const r1=d.rPre/100, r2=d.rPost/100, inf=d.infl/100;
+  const r1L=Math.max(0, r1-0.0125);
+  const annual=d.gross*12;
+  const debts=d.mortgage+d.otherDebt;
+
+  // Protection
+  let recDeath, recTPD, recCI;
+  if(d.method==='lia'){ recDeath=9*annual; recTPD=9*annual; recCI=4*annual; }
+  else {
+    const support=d.dependYears*d.expenses*12;
+    recDeath=Math.max(0, debts+support-d.cash-d.investments);
+    recTPD=recDeath + 0.2*support; // extra for care costs
+    recCI=5*d.expenses*12;
+  }
+  const recDI=0.75*d.gross;
+  const prot=[
+    {k:'Death', have:d.covDeath, need:recDeath},
+    {k:'TPD', have:d.covTPD, need:recTPD},
+    {k:'Critical illness', have:d.covCI, need:recCI},
+  ].map(p=>({...p, gap:Math.max(0,p.need-p.have), ratio:p.need>0?p.have/p.need:1}));
+  const di={have:d.covDI, need:recDI, gap:Math.max(0,recDI-d.covDI), ratio:recDI>0?d.covDI/recDI:1};
+
+  // Cashflow
+  const surplus=d.takehome-d.expenses-d.premiums-d.investing;
+  const saveRate=d.takehome>0?d.investing/d.takehome*100:0;
+  const premRate=d.takehome>0?d.premiums/d.takehome*100:0;
+  const efTarget=d.efMonths*d.expenses;
+  const efMonthsHave=d.expenses>0?d.cash/d.expenses:0;
+
+  // Retirement simulation
+  const startAge=Math.round(d.age), R=Math.max(startAge, Math.round(d.retireAge)), L=Math.max(R+1, Math.round(d.lifeExp));
+  const N=R-startAge;
+  const nets=[]; let pvNeed=0, pvCpf=0;
+  for(let a=R; a<L; a++){
+    const k=a-R;
+    const need=d.retireIncome*12*Math.pow(1+inf, a-startAge);
+    const cpf=a>=65? d.cpfLife*12 : 0;
+    const net=Math.max(0, need-cpf);
+    nets.push({a, need, cpf, net});
+    const df=Math.pow(1+r2,k);
+    pvNeed+=need/df; pvCpf+=Math.min(cpf,need)/df;
+  }
+  const required=nets.reduce((s,x,k)=>s+x.net/Math.pow(1+r2,k),0);
+  const fvFactor = N>0 ? (r1!==0 ? (Math.pow(1+r1,N)-1)/r1 : N) : 0;
+  const projected = d.investments*Math.pow(1+r1,N) + d.investing*12*fvFactor;
+  const fvFactorL = N>0 ? (r1L!==0 ? (Math.pow(1+r1L,N)-1)/r1L : N) : 0;
+  const projectedLow = d.investments*Math.pow(1+r1L,N) + d.investing*12*fvFactorL;
+  const retGap=Math.max(0, required-projected);
+  const extraMonthly = retGap>0 && fvFactor>0 ? retGap/fvFactor/12 : 0;
+  const funded = pvNeed>0 ? Math.min(999,(projected+pvCpf)/pvNeed*100) : 100;
+
+  // year-by-year series
+  const ages=[], sProj=[], sTop=[], sReq=[], sLow=[];
+  const r2L=Math.max(0, r2-0.0125);
+  let b=d.investments, bt=d.investments, bl=d.investments, runOut=null, runOutTop=null, runOutLow=null;
+  for(let a=startAge; a<=L; a++){
+    ages.push(a);
+    if(a<R){ sProj.push(b); sTop.push(bt); sLow.push(bl); sReq.push(null); b=b*(1+r1)+d.investing*12; bt=bt*(1+r1)+(d.investing+extraMonthly)*12; bl=bl*(1+r1L)+d.investing*12; }
+    else {
+      sProj.push(Math.max(0,b)); sTop.push(Math.max(0,bt)); sLow.push(Math.max(0,bl));
+      const idx=a-R;
+      let req=0; for(let j=idx;j<nets.length;j++) req+=nets[j].net/Math.pow(1+r2,j-idx);
+      sReq.push(a<L?req:0);
+      if(a<L){ const net=nets[idx].net;
+        if(b>=0){ b=(b-net)*(1+r2); if(b<0 && runOut===null) runOut=a+1; }
+        if(bt>=0){ bt=(bt-net)*(1+r2); if(bt<0 && runOutTop===null) runOutTop=a+1; }
+        if(bl>=0){ bl=(bl-net)*(1+r2L); if(bl<0 && runOutLow===null) runOutLow=a+1; } }
+    }
+  }
+  // income in retirement in today's dollars
+  const cpfToday = d.cpfLife/Math.pow(1+inf, Math.max(65,R)-startAge);
+
+  // Investment scenarios
+  const fv=(r)=>{ const f=N>0?(r!==0?(Math.pow(1+r,N)-1)/r:N):0; return d.investments*Math.pow(1+r,N)+d.investing*12*f; };
+  const scen=[
+    {k:'Cash deposit', r:0.005},
+    {k:'CPF OA', r:0.025},
+    {k:'Lower scenario', r:r1L, low:true},
+    {k:'CPF SA / RA', r:0.04},
+    {k:'Upper scenario', r:r1, mine:true},
+  ].sort((a,b)=>a.r-b.r).map(s=>({...s, v:fv(s.r)}));
+  const delay=Math.min(5,N);
+  const fDelay = (N-delay)>0 ? (r1!==0?(Math.pow(1+r1,N-delay)-1)/r1:(N-delay)) : 0;
+  const delayed = d.investments*Math.pow(1+r1,N) + d.investing*12*fDelay;
+  const contributed = d.investments + d.investing*12*N;
+
+  return {d, annual, debts, prot, di, surplus, saveRate, premRate, efTarget, efMonthsHave, required, projected, projectedLow, r1L, r2L, retGap, extraMonthly, funded, ages, sProj, sTop, sReq, sLow, runOut, runOutTop, runOutLow, N, R, L, startAge, cpfToday, scen, delay, delayed, contributed};
+}
+
+const st = (ratio, okAt, warnAt) => ratio>=okAt?'ok':ratio>=warnAt?'warn':'bad';
+const label = {ok:'On track', warn:'Shortfall', bad:'Major gap'};
+const pill = (s, text) => `<span class="pill ${s}">${text||label[s]}</span>`;
+const meter = (ratio, s) => `<div class="meter"><i style="width:${Math.max(2,Math.min(100,ratio*100))}%;background:var(--${s})"></i></div>`;
+
+/* --- render --- */
+let R = null;
+function render(){
+  const c = compute(); R = c; const d=c.d;
+  $('heading').textContent = d.name ? d.name + "'s financial gaps" : 'Financial Gap Planner';
+  $('exampleBanner').querySelector('span').textContent = isExample
+    ? 'These are example figures, not a real client. Replace them with your client\'s numbers.'
+    : 'Figures are saved in this browser only. Nothing is sent anywhere.';
+
+  const totalProtGap = c.prot.reduce((s,p)=>s+p.gap,0);
+  const efS = st(c.efMonthsHave/(d.efMonths||6), 1, .5);
+  const fS = st(c.funded/100, 1, .75);
+  $('tiles').innerHTML = [
+    {k:'Protection gap', v:short(totalProtGap), s:'Death + TPD + CI shortfall', cls: totalProtGap>0?(c.prot.some(p=>p.ratio<.6)?'bad':'warn'):'ok'},
+    {k:'Retirement funded', v:pct(c.funded), s: (c.retGap>0? short(c.retGap)+' short at age '+c.R : 'Fully funded at age '+c.R)+' · upper scenario', cls:fS},
+    {k:'Emergency fund', v:c.efMonthsHave.toFixed(1)+' mths', s:'Target '+d.efMonths+' months', cls:efS},
+    {k:'Monthly surplus', v:money(c.surplus), s:'After expenses, premiums, savings', cls:c.surplus<0?'bad':'ok'},
+  ].map(t=>`<div class="tile ${t.cls}"><span class="tile-k">${t.k}</span><span class="tile-v">${t.v}</span><span class="tile-s">${t.s}</span></div>`).join('');
+
+  // Gap table
+  const rows=[];
+  c.prot.forEach(p=>{ const s=st(p.ratio,1,.6); rows.push([p.k+' cover', money(p.have), money(p.need), p.gap>0?money(p.gap):'—', s, p.ratio]); });
+  { const s=st(c.di.ratio,1,.5); rows.push(['Disability income <span class="sub">per month</span>', money(c.di.have), money(c.di.need), c.di.gap>0?money(c.di.gap):'—', s, c.di.ratio]); }
+  { const hs = d.hospital==='msl'?'bad':d.hospital==='ip'?'warn':'ok';
+    const ht = {rider:'IP + rider',ip:'IP, no rider',msl:'MediShield Life'}[d.hospital];
+    rows.push(['Hospitalisation', ht, 'IP + rider', d.hospital==='rider'?'—':(d.hospital==='ip'?'Co-payment exposure':'Private / A-ward costs'), hs, d.hospital==='rider'?1:d.hospital==='ip'?.7:.3]); }
+  { const ls = d.ltc==='supp'?'ok':d.ltc==='csl'?'warn':'bad';
+    const lt = {supp:'Base + supplement', csl:'Base scheme only', none:'Not covered'}[d.ltc];
+    rows.push(['Long-term care', lt, 'Base + supplement', d.ltc==='supp'?'—':(d.ltc==='csl'?'Basic payout only':'No cover'), ls, d.ltc==='supp'?1:d.ltc==='csl'?.6:.2]); }
+  { const done=[d.cpfNom,d.will,d.lpa].filter(x=>x==='yes').length;
+    rows.push(['Legacy <span class="sub">CPF nomination, will, LPA</span>', done+' of 3', '3 of 3', done<3?(3-done)+' to complete':'—', done===3?'ok':done>=1?'warn':'bad', done/3]); }
+  rows.push(['Emergency fund', money(d.cash), money(c.efTarget), c.efTarget>d.cash?money(c.efTarget-d.cash):'—', efS, c.efTarget>0?d.cash/c.efTarget:1]);
+  rows.push(['Retirement capital <span class="sub">at age '+c.R+'</span>', money(c.projected), money(c.required), c.retGap>0?money(c.retGap):'—', st(c.required>0?c.projected/c.required:1,1,.75), c.required>0?c.projected/c.required:1]);
+  { const s=st(c.saveRate/20,1,.5); rows.push(['Savings rate <span class="sub">of take-home</span>', pct(c.saveRate), '20%', c.saveRate<20?money((0.2*d.takehome)-d.investing)+'/mth':'—', s, c.saveRate/20]); }
+  { const s=c.premRate<=15?'ok':c.premRate<=20?'warn':'bad'; rows.push(['Premiums <span class="sub">of take-home</span>', pct(c.premRate), 'Up to 15%', c.premRate>15?'Above benchmark':'—', s, c.premRate<=15?1:15/c.premRate]); }
+  c.score = Math.round(rows.reduce((s,r)=>s+Math.max(0,Math.min(1,r[5]||0)),0)/rows.length*100);
+  c.gapsOpen = rows.filter(r=>r[4]!=='ok').length;
+  { const h=c.prot.reduce((s,p)=>s+Math.min(p.have,p.need),0), n=c.prot.reduce((s,p)=>s+p.need,0); c.protPct = n>0?h/n*100:100; }
+  c.netWorth = d.cash+d.investments+d.cpfOA+d.cpfSA+d.cpfMA-d.mortgage-d.otherDebt;
+  $('gapTable').innerHTML ='<thead><tr><th>Area</th><th class="r">Has</th><th class="r">Benchmark</th><th class="r">Gap</th><th>Progress</th><th>Status</th></tr></thead><tbody>' +
+    rows.map(r=>`<tr><td>${r[0]}</td><td class="r">${r[1]}</td><td class="r">${r[2]}</td><td class="r">${r[3]}</td><td>${meter(r[5],r[4])}</td><td>${pill(r[4])}</td></tr>`).join('') + '</tbody>';
+
+  // Protection
+  $('protNote').textContent = d.method==='lia'
+    ? 'Benchmarks follow the Basic Financial Planning Guide: 9× annual income ('+money(c.annual)+') for death and TPD, 4× for critical illness. Actual needs may differ.'
+    : 'Needs-based estimate: '+money(c.debts)+' of debts plus '+d.dependYears+' years of expenses, less liquid assets. CI covers 5 years of expenses. Actual needs may differ.';
+  $('protKv').innerHTML = c.prot.map(p=>`<div><span>${p.k} gap</span><b>${p.gap>0?money(p.gap):'Covered'}</b><span>${Math.round(p.ratio*100)}% of benchmark in place</span></div>`).join('')
+    + `<div><span>Disability income gap</span><b>${c.di.gap>0?money(c.di.gap)+'/mth':'Covered'}</b><span>Target 75% of gross pay</span></div>`;
+
+  // Cashflow bar
+  const parts=[
+    {k:'Expenses', v:d.expenses, c:'var(--muted)'},
+    {k:'Premiums', v:d.premiums, c:'var(--gold)'},
+    {k:'Savings & investing', v:d.investing, c:'var(--accent)'},
+    {k:c.surplus>=0?'Unallocated surplus':'Overspend', v:Math.abs(c.surplus), c:c.surplus>=0?'var(--ok)':'var(--bad)'},
+  ];
+  const tot=parts.reduce((s,p)=>s+p.v,0)||1;
+  $('flowBar').innerHTML = parts.map(p=>`<i title="${p.k}: ${money(p.v)}" style="width:${p.v/tot*100}%;background:${p.c}"></i>`).join('');
+  $('flowLegend').innerHTML = parts.map(p=>`<span style="--c:${p.c}">${p.k} ${money(p.v)}</span>`).join('');
+  $('cashKv').innerHTML = `
+    <div><span>Monthly surplus</span><b>${money(c.surplus)}</b><span>${c.surplus<0?'Spending more than take-home pay':'Available for planning'}</span></div>
+    <div><span>Savings rate</span><b>${pct(c.saveRate)}</b><span>Benchmark at least 20%</span></div>
+    <div><span>Premiums</span><b>${pct(c.premRate)}</b><span>Benchmark up to 15%</span></div>
+    <div><span>Income if unable to work</span><b>${money(d.covDI)}/mth</b><span>vs expenses of ${money(d.expenses)}/mth</span></div>`;
+
+  // Retirement
+  $('retKv').innerHTML = `
+    <div><span>Capital needed at ${c.R}</span><b>${money(c.required)}</b><span>On top of CPF LIFE, to age ${c.L}</span></div>
+    <div><span>Projected at ${c.R}, upper scenario</span><b>${money(c.projected)}</b><span>At ${d.rPre}% p.a. · ${c.runOut?'runs out at age '+c.runOut:'lasts to age '+c.L}</span></div>
+    <div><span>Projected at ${c.R}, lower scenario</span><b>${money(c.projectedLow)}</b><span>At ${(c.r1L*100).toFixed(2)}% p.a. · ${c.runOutLow?'runs out at age '+c.runOutLow:'lasts to age '+c.L}</span></div>
+    <div><span>Retirement gap, upper scenario</span><b style="color:var(--${c.retGap>0?'bad':'ok'})">${c.retGap>0?money(c.retGap):'None'}</b><span>Lower scenario gap: ${money(Math.max(0,c.required-c.projectedLow))}</span></div>
+    <div><span>Extra saving to close gap</span><b>${c.extraMonthly>0?money(c.extraMonthly)+'/mth':'—'}</b><span>At ${d.rPre}% p.a. for ${c.N} years</span></div>
+    <div><span>Income need at ${c.R}</span><b>${money(d.retireIncome*Math.pow(1+d.infl/100,c.R-c.startAge))}/mth</b><span>${money(d.retireIncome)} today at ${d.infl}% inflation</span></div>
+    <div><span>CPF LIFE covers</span><b>${pct(d.retireIncome>0?Math.min(100,c.cpfToday/d.retireIncome*100):0)}</b><span>Of the income need, in today's dollars</span></div>`;
+
+  // Investment
+  $('invNote').textContent = 'What '+money(d.investments)+' today plus '+money(d.investing)+'/mth could grow to by age '+c.R+' ('+c.N+' years) at different illustrative rates. Not guaranteed.';
+  const mine=c.scen.find(s=>s.mine), low=c.scen.find(s=>s.low), cashS=c.scen.find(s=>s.k==='Cash deposit');
+  $('invKv').innerHTML = `
+    <div><span>Total put in</span><b>${money(c.contributed)}</b><span>Lump sum + monthly contributions</span></div>
+    <div><span>Illustrated growth</span><b>${money(low.v-c.contributed)} – ${money(mine.v-c.contributed)}</b><span>Lower to upper scenario</span></div>
+    <div><span>Effect of starting ${c.delay} years later</span><b>${money(mine.v-c.delayed)} less</b><span>Upper scenario, monthly investing delayed</span></div>
+    <div><span>Compared with cash deposit</span><b>${money(low.v-cashS.v)} – ${money(mine.v-cashS.v)}</b><span>Difference at age ${c.R}</span></div>`;
+  $('rateHint').style.color = (d.rPre>4.25||d.rPost>4.25) ? 'var(--bad)' : '';
+  $('rateHint').textContent = (d.rPre>4.25||d.rPost>4.25)
+    ? 'A rate above 4.25% p.a. is higher than LIA\'s illustration cap. Use it only if you can justify it, and label it as hypothetical.'
+    : 'A lower scenario 1.25% below is shown alongside, in line with LIA illustration practice. LIA caps the upper illustration rate for par policies at 4.25% p.a.';
+
+  // Actions
+  const acts=[];
+  if(c.surplus<0) acts.push(['Monthly cashflow', 'Spending is '+money(-c.surplus)+' more than take-home pay. Affordability should be reviewed before any new commitment.']);
+  if(c.efTarget>d.cash) acts.push(['Emergency fund', 'Cash covers '+c.efMonthsHave.toFixed(1)+' months of expenses against a '+d.efMonths+'-month target, a difference of '+money(c.efTarget-d.cash)+'.']);
+  if(d.hospital==='msl') acts.push(['Hospitalisation cover', 'MediShield Life is sized for B2/C-class wards. Discuss whether the client wants cover for other ward types.']);
+  c.prot.filter(p=>p.gap>0).sort((a,b)=>a.ratio-b.ratio).forEach(p=>acts.push([p.k+' cover', 'Existing cover is '+Math.round(p.ratio*100)+'% of the benchmark, a difference of '+money(p.gap)+'. Review against the client\'s actual needs and budget.']));
+  if(c.di.gap>0) acts.push(['Income if unable to work', 'Existing disability income cover is '+money(d.covDI)+'/mth against a benchmark of '+money(c.di.need)+'/mth.']);
+  if(d.hospital==='ip') acts.push(['Hospital co-payment', 'Without a rider, the client pays the deductible and co-insurance on each claim. Discuss whether this suits their budget.']);
+  if(d.ltc!=='supp') acts.push(['Long-term care', d.ltc==='none'?'Confirm CareShield Life or ElderShield coverage status.':'Base CareShield Life payouts may not cover full care costs. Discuss expected care needs.']);
+  if(c.retGap>0) acts.push(['Retirement funding', 'Projected savings fall '+money(c.retGap)+' short at age '+c.R+' (upper scenario). Options include saving more, retiring later or adjusting the income target.']);
+  if(c.saveRate<20 && c.surplus>0) acts.push(['Savings rate', 'Saving '+pct(c.saveRate)+' of take-home pay. The Basic Financial Planning Guide suggests at least 20%.']);
+  if(c.premRate>15) acts.push(['Premium affordability', 'Premiums are '+pct(c.premRate)+' of take-home pay, above the guide\'s 15% benchmark. Review existing policies for overlap.']);
+  const legacy=[d.cpfNom!=='yes'&&'CPF nomination', d.will!=='yes'&&'will', d.lpa!=='yes'&&'Lasting Power of Attorney'].filter(Boolean);
+  if(legacy.length) acts.push(['Legacy planning', 'Not yet in place: '+legacy.join(', ')+'. These are steps the client completes directly.']);
+  if(!acts.length) acts.push(['Regular review', 'No major gaps against the benchmarks. Review yearly or after any life event.']);
+  $('actions').innerHTML = acts.map(a=>`<li><div><b>${a[0]}</b><span>${a[1]}</span></div></li>`).join('');
+
+  // Assumptions
+  const A=[
+    ['Return before retirement', d.rPre+'% p.a. (upper) / '+(c.r1L*100).toFixed(2)+'% p.a. (lower)', 'Entered; lower scenario is 1.25% below'],
+    ['Return after retirement', d.rPost+'% p.a. (upper) / '+(c.r2L*100).toFixed(2)+'% p.a. (lower)', 'Entered'],
+    ['Inflation', d.infl+'% p.a.', 'Entered'],
+    ['CPF LIFE payout', money(d.cpfLife)+'/mth from age 65', 'Entered; check with the CPF LIFE estimator'],
+    ['CPF interest', 'OA 2.5%, SA/RA 4% p.a.', 'CPF base rates; subject to change'],
+    ['Cash deposit', '0.5% p.a.', 'Illustrative'],
+    ['Death / TPD / CI benchmark', d.method==='lia'?'9× / 9× / 4× annual income':'Needs-based', d.method==='lia'?'Basic Financial Planning Guide':'Debts + years of support'],
+    ['Savings and premiums', 'Save ≥20%, premiums ≤15% of take-home', 'Basic Financial Planning Guide'],
+    ['Disability income', '75% of gross monthly income', 'Common planning guide'],
+    ['Emergency fund', d.efMonths+' months of expenses', 'Common planning guide'],
+    ['Planning horizon', 'Age '+c.startAge+' to '+c.L+', retiring at '+c.R, 'Entered'],
+  ];
+  $('assumeTable').innerHTML = '<thead><tr><th>Assumption</th><th>Value</th><th>Source</th></tr></thead><tbody>'+A.map(a=>`<tr><td>${a[0]}</td><td>${a[1]}</td><td>${a[2]}</td></tr>`).join('')+'</tbody>';
+
+  // Representative block
+  const an=$('adviserName').value.trim(), rn=$('repNo').value.trim(), fn=$('firmName').value.trim(), ct=$('advContact').value.trim();
+  $('repBlock').innerHTML = (an||rn||fn)
+    ? `Prepared by <b>${esc(an||'—')}</b>${rn?' · MAS Rep. No. '+esc(rn):''}${fn?' · Representative of '+esc(fn):''}${ct?' · '+esc(ct):''}`
+      + (fn?'':'<br><span style="color:var(--bad)">Add the licensed financial adviser firm or insurer you represent at the top before sharing.</span>')
+    : '<span style="color:var(--bad)">Add your name, MAS representative number and firm at the top before sharing.</span>';
+
+  renderProgress(c);
+  drawCharts(c);
+  save();
+}
+
+/* --- progress history --- */
+const HKEY='fgp-history-v1';
+let history = (()=>{ try{ return JSON.parse(localStorage.getItem(HKEY)||'{}')||{}; }catch(e){ return {}; } })();
+const saveHist = ()=>{ try{ localStorage.setItem(HKEY, JSON.stringify(history)); }catch(e){} };
+const clientKey = ()=> $('clientName').value.trim() || 'Client';
+const todayISO = ()=>{ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); };
+const fmtDate = iso => new Date(iso+'T00:00:00').toLocaleDateString('en-SG',{day:'numeric',month:'short',year:'numeric'});
+const snapOf = (c, t)=>({t, score:c.score, prot:Math.round(c.protPct), funded:Math.round(Math.min(c.funded,150)), ef:+c.efMonthsHave.toFixed(1), netWorth:Math.round(c.netWorth), gaps:c.gapsOpen});
+function exampleHistory(c){
+  const y=new Date().getFullYear();
+  const mk=(t,f)=>({t, score:Math.round(c.score*f), prot:Math.round(c.protPct*f), funded:Math.round(Math.min(c.funded,150)*f), ef:+(c.efMonthsHave*f).toFixed(1), netWorth:Math.round(c.netWorth*(0.6+0.4*f)), gaps:c.gapsOpen+(f<.8?2:1), ex:true});
+  return [mk((y-1)+'-06-15',.62), mk((y-1)+'-12-10',.78), mk(y+'-06-12',.9)];
+}
+let pendingDelete=null;
+function renderProgress(c){
+  let snaps = (history[clientKey()]||[]).slice().sort((a,b)=>a.t.localeCompare(b.t));
+  const showingExample = !snaps.length && isExample;
+  if(showingExample) snaps = exampleHistory(c);
+  const last = snaps[snaps.length-1];
+  $('scoreNow').innerHTML = c.score+'<small> / 100</small>';
+  $('scoreDelta').innerHTML = last
+    ? (c.score===last.score ? 'No change since '+fmtDate(last.t)
+      : `<span class="${c.score>last.score?'up':'down'}">${c.score>last.score?'▲':'▼'} ${Math.abs(c.score-last.score)}</span> since ${fmtDate(last.t)}`)
+    : 'Save a check to start tracking progress';
+  $('progNote').textContent = showingExample
+    ? 'The earlier checks shown are examples. Save a real check after entering the client\'s figures.'
+    : snaps.length ? snaps.length+' saved check'+(snaps.length>1?'s':'')+' for '+clientKey()+'. The last point on the chart is today\'s figures.' : 'No checks saved yet for '+clientKey()+'.';
+  const today=todayISO();
+  const pts = snaps.filter(s=>s.t!==today).concat([{...snapOf(c,today), now:true}]);
+  c.progPts = pts;
+  const cols='<thead><tr><th>Review</th><th class="r">Score</th><th class="r">Protection in place</th><th class="r">Retirement funded</th><th class="r">Emergency fund</th><th class="r">Net worth <span class="sub">excl. property</span></th><th class="r">Areas open</th><th></th></tr></thead>';
+  const body = pts.slice().reverse().map((s,i,arr)=>{
+    const prev=arr[i+1];
+    const dl = prev ? (s.score>prev.score?` <span class="up">▲${s.score-prev.score}</span>`:s.score<prev.score?` <span class="down">▼${prev.score-s.score}</span>`:'') : '';
+    const savedToday = snaps.find(x=>x.t===today);
+    const lab = s.now ? (savedToday ? (savedToday.score===s.score?'Today (saved)':'Today (changed since save)') : 'Today (not saved)') : fmtDate(s.t)+(s.ex?' <span class="sub">example</span>':'');
+    const del = (!s.now && !s.ex) ? `<button type="button" class="link${pendingDelete===s.t?' confirm':''}" data-del="${s.t}">${pendingDelete===s.t?'Confirm remove':'Remove'}</button>` : '';
+    return `<tr><td>${lab}</td><td class="r">${s.score}${dl}</td><td class="r">${s.prot}%</td><td class="r">${s.funded}%</td><td class="r">${s.ef} mths</td><td class="r">${money(s.netWorth)}</td><td class="r">${s.gaps}</td><td class="r">${del}</td></tr>`;
+  }).join('');
+  $('progTable').innerHTML = cols+'<tbody>'+body+'</tbody>';
+}
+$('btnSnap').addEventListener('click', ()=>{
+  if(!R) return;
+  const k=clientKey(), t=todayISO();
+  const list=(history[k]||[]).filter(s=>s.t!==t);
+  list.push(snapOf(R,t)); history[k]=list; saveHist();
+  isExample=false; render(); toast('Check saved for '+fmtDate(t));
+});
+$('progTable').addEventListener('click', e=>{
+  const b=e.target.closest('[data-del]'); if(!b) return;
+  const t=b.dataset.del;
+  if(pendingDelete!==t){ pendingDelete=t; render(); return; }
+  const k=clientKey(); history[k]=(history[k]||[]).filter(s=>s.t!==t); pendingDelete=null; saveHist(); render(); toast('Check removed');
+});
+function currentInputs(){ const o={}; fields.forEach(f=>o[f.id]=f.value); return o; }
+$('btnBackup').addEventListener('click', ()=>{
+  const payload={v:1, client:clientKey(), inputs:currentInputs(), history:history[clientKey()]||[]};
+  const code='FGP1.'+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  try{ navigator.clipboard.writeText(code).then(()=>toast('Backup code copied'), ()=>fallback(code)); }catch(e){ fallback(code); }
+});
+$('btnRestoreToggle').addEventListener('click', ()=>{ $('restoreBox').hidden=!$('restoreBox').hidden; $('restoreMsg').textContent=''; });
+$('btnRestoreCancel').addEventListener('click', ()=>{ $('restoreBox').hidden=true; $('restoreText').value=''; });
+$('btnRestore').addEventListener('click', ()=>{
+  try{
+    const raw=$('restoreText').value.trim();
+    if(!raw.startsWith('FGP1.')) throw 0;
+    const p=JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));
+    fields.forEach(f=>{ if(p.inputs && p.inputs[f.id]!==undefined) f.value=p.inputs[f.id]; });
+    const k=p.client||'Client'; const merged={}; (history[k]||[]).concat(p.history||[]).forEach(s=>merged[s.t]=s); history[k]=Object.values(merged);
+    saveHist(); isExample=false; $('restoreBox').hidden=true; $('restoreText').value=''; render(); toast('Restored '+k+' with '+history[k].length+' checks');
+  }catch(e){ $('restoreMsg').textContent='That code could not be read. Copy the whole code, starting with FGP1.'; $('restoreMsg').style.color='var(--bad)'; }
+});
+
+/* --- charts --- */
+let charts={};
+function baseOpts(){
+  const fg=css('--muted'), grid=css('--line');
+  Chart.defaults.font.family = css('--font-body') || 'system-ui';
+  Chart.defaults.color = fg;
+  return {grid, fg};
+}
+function drawCharts(c){
+  if(!window.Chart) return;
+  const {grid} = baseOpts();
+  const acc=css('--accent'), gold=css('--gold'), ok=css('--ok'), muted=css('--muted');
+  const tip = {callbacks:{label:ctx=>`${ctx.dataset.label}: ${money(ctx.parsed.y ?? ctx.parsed.x)}`}};
+
+  // Protection
+  const pd = {labels:c.prot.map(p=>p.k), datasets:[
+    {label:'Existing', data:c.prot.map(p=>p.have), backgroundColor:acc, borderRadius:4},
+    {label:'Benchmark', data:c.prot.map(p=>p.need), backgroundColor:gold, borderRadius:4}]};
+  if(charts.prot){ charts.prot.data=pd; charts.prot.update('none'); }
+  else charts.prot = new Chart($('protChart'), {type:'bar', data:pd, options:{indexAxis:'y', maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom', labels:{boxWidth:12}}, tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${money(ctx.parsed.x)}`}}},
+    scales:{x:{grid:{color:grid}, ticks:{callback:v=>short(v)}}, y:{grid:{display:false}}}}});
+
+  // Retirement
+  const rd = {labels:c.ages, datasets:[
+    {label:'Upper scenario', data:c.sProj, borderColor:acc, backgroundColor:acc+'22', fill:true, tension:.25, pointRadius:0, borderWidth:2.5},
+    {label:'Lower scenario', data:c.sLow, borderColor:muted, tension:.25, pointRadius:0, borderWidth:2},
+    {label:'With extra saving', data:c.sTop, borderColor:ok, borderDash:[6,4], tension:.25, pointRadius:0, borderWidth:2, hidden:c.extraMonthly<=0},
+    {label:'Needed (on top of CPF LIFE)', data:c.sReq, borderColor:gold, tension:.25, pointRadius:0, borderWidth:2, spanGaps:false}]};
+  if(charts.ret){ charts.ret.data=rd; charts.ret.update('none'); }
+  else charts.ret = new Chart($('retChart'), {type:'line', data:rd, options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+    plugins:{legend:{position:'bottom', labels:{boxWidth:12}}, tooltip:{callbacks:{title:i=>'Age '+i[0].label, label:ctx=>ctx.parsed.y==null?null:`${ctx.dataset.label}: ${money(ctx.parsed.y)}`}}},
+    scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:10}, title:{display:true, text:'Age'}}, y:{grid:{color:grid}, beginAtZero:true, ticks:{callback:v=>short(v)}}}}});
+
+  // Investments
+  const id = {labels:c.scen.map(s=>[s.k, (s.r*100).toFixed(1)+'%']), datasets:[{label:'Value at '+c.R, data:c.scen.map(s=>s.v), backgroundColor:c.scen.map(s=>s.mine?acc:s.low?acc+'88':muted+'66'), borderRadius:4}]};
+  if(charts.inv){ charts.inv.data=id; charts.inv.update('none'); }
+  else charts.inv = new Chart($('invChart'), {type:'bar', data:id, options:{maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:tip},
+    scales:{x:{grid:{display:false}, ticks:{font:{size:11}}}, y:{grid:{color:grid}, beginAtZero:true, ticks:{callback:v=>short(v)}}}}});
+
+  // Progress
+  const P=c.progPts||[];
+  const gd = {labels:P.map(s=>s.now?'Today':fmtDate(s.t)), datasets:[
+    {label:'Financial freedom score', data:P.map(s=>s.score), borderColor:acc, backgroundColor:acc, borderWidth:3, pointRadius:4, tension:.2},
+    {label:'Protection in place %', data:P.map(s=>s.prot), borderColor:gold, backgroundColor:gold, borderWidth:2, pointRadius:3, tension:.2},
+    {label:'Retirement funded %', data:P.map(s=>s.funded), borderColor:muted, backgroundColor:muted, borderWidth:2, pointRadius:3, borderDash:[5,4], tension:.2}]};
+  if(charts.prog){ charts.prog.data=gd; charts.prog.update('none'); }
+  else charts.prog = new Chart($('progChart'), {type:'line', data:gd, options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+    plugins:{legend:{position:'bottom', labels:{boxWidth:12}}, tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y}`}}},
+    scales:{x:{grid:{display:false}}, y:{grid:{color:grid}, beginAtZero:true, suggestedMax:100}}}});
+}
+function rebuildCharts(){ Object.values(charts).forEach(ch=>ch.destroy()); charts={}; if(R) drawCharts(R); }
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rebuildCharts); }catch(e){}
+new MutationObserver(rebuildCharts).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+/* --- summary copy --- */
+function summaryText(){
+  const c=R, d=c.d, lines=[];
+  lines.push((d.name||'Client')+' – financial gap summary');
+  const an=$('adviserName').value.trim(), rn=$('repNo').value.trim(), fn=$('firmName').value.trim(), ct=$('advContact').value.trim();
+  if(an||rn||fn) lines.push('Prepared by '+[an, rn&&('MAS Rep. No. '+rn), fn&&('Representative of '+fn), ct].filter(Boolean).join(' · '));
+  lines.push('');
+  { const sv=(history[clientKey()]||[]).filter(s=>s.t!==todayISO()).sort((a,b)=>a.t.localeCompare(b.t)); const pv=sv[sv.length-1];
+    lines.push(`Financial freedom score: ${c.score}/100`+(pv?` (${c.score>=pv.score?'+':''}${c.score-pv.score} since ${fmtDate(pv.t)})`:'')); }
+  c.prot.forEach(p=>lines.push(`${p.k}: has ${money(p.have)}, benchmark ${money(p.need)}, difference ${p.gap>0?money(p.gap):'none'}`));
+  lines.push(`Disability income: has ${money(c.di.have)}/mth, benchmark ${money(c.di.need)}/mth`);
+  lines.push(`Emergency fund: ${c.efMonthsHave.toFixed(1)} months (target ${d.efMonths})`);
+  lines.push(`Retirement at ${c.R}: needs ${money(c.required)}; projected ${money(c.projectedLow)} (lower, ${(c.r1L*100).toFixed(2)}%) to ${money(c.projected)} (upper, ${d.rPre}%)`);
+  lines.push(`Monthly surplus: ${money(c.surplus)} | Savings rate ${pct(c.saveRate)} | Premiums ${pct(c.premRate)} of take-home`);
+  lines.push('');
+  lines.push('Areas to discuss:');
+  [...document.querySelectorAll('#actions li')].forEach((li,i)=>lines.push(`${i+1}. ${li.querySelector('b').textContent} – ${li.querySelector('span').textContent}`));
+  lines.push('');
+  lines.push('Important: For general information only. Does not take into account your specific objectives, financial situation or needs, and is not a recommendation to buy any product. Projections are hypothetical and not guaranteed. Benchmarks are rules of thumb from the Basic Financial Planning Guide. A full financial needs analysis is required before any recommendation. Buying a life insurance policy is a long-term commitment; early termination usually involves high costs. This advertisement has not been reviewed by the Monetary Authority of Singapore.');
+  return lines.join('\n');
+}
+function toast(t){ const el=$('toast'); el.textContent=t; el.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>el.hidden=true,2200); }
+$('btnCopy').addEventListener('click', ()=>{
+  const t=summaryText();
+  try{ navigator.clipboard.writeText(t).then(()=>toast('Summary copied'), ()=>fallback(t)); }catch(e){ fallback(t); }
+});
+function fallback(t){ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); toast(ok?'Summary copied':'Copy not allowed here'); }
+
+/* --- wire up --- */
+document.addEventListener('input', e=>{ if(e.target.matches('[data-def]')){ isExample=false; } if(e.target.matches('[data-def],.adv')) render(); });
+document.addEventListener('change', e=>{ if(e.target.matches('select[data-def]')){ isExample=false; render(); } });
+$('btnExample').addEventListener('click', ()=>{ loadExample(); render(); });
+$('btnClear').addEventListener('click', ()=>{ clearAll(); render(); });
+
+if(!restore()) loadExample();
+render();
+})();
+</script>
+
+</body>
+</html>
